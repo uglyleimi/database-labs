@@ -1,18 +1,15 @@
 USE netflix;
 
--- ==========================================================
--- 1. НОВА ТАБЛИЦЯ movie_awards (1:M до movies без FOREIGN KEY — через тригери)
--- ==========================================================
 DROP TABLE IF EXISTS movie_awards;
 CREATE TABLE movie_awards (
     award_id    INT AUTO_INCREMENT PRIMARY KEY,
     movie_id    INT NOT NULL,
     award_name  VARCHAR(100) NOT NULL,
-    award_code  VARCHAR(15) NOT NULL, -- перевірка формату тригером
+    award_code  VARCHAR(15) NOT NULL,
     award_year  INT NOT NULL
 ) ENGINE = INNODB;
 
--- Таблиця-журнал для логування видалень із movies
+
 DROP TABLE IF EXISTS deleted_movies_log;
 CREATE TABLE deleted_movies_log (
     log_id           INT AUTO_INCREMENT PRIMARY KEY,
@@ -23,7 +20,6 @@ CREATE TABLE deleted_movies_log (
 
 DELIMITER //
 
--- Тригери цілісності для зв'язку 1:M (movies -> movie_awards) замість FOREIGN KEY
 CREATE TRIGGER trg_awards_before_insert
 BEFORE INSERT ON movie_awards
 FOR EACH ROW
@@ -51,11 +47,7 @@ BEGIN
     END IF;
 END //
 
--- ==========================================================
--- 2. ТРИ ДОВІЛЬНІ ТРИГЕРИ
--- ==========================================================
 
--- Тригер 1: Таблиця-журнал при видаленні даних із movies
 CREATE TRIGGER trg_log_movie_delete
 AFTER DELETE ON movies
 FOR EACH ROW
@@ -64,7 +56,7 @@ BEGIN
     VALUES (OLD.movie_id, OLD.title, NOW());
 END //
 
--- Тригер 2: Заборонити будь-яку модифікацію даних в таблиці countries
+
 CREATE TRIGGER trg_forbid_update_countries
 BEFORE UPDATE ON countries
 FOR EACH ROW
@@ -72,7 +64,6 @@ BEGIN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Modification of countries table is forbidden!';
 END //
 
--- Тригер 3: Формат вводу для award_code: 2 букви (крім M і R) + '-' + 3 цифри + '-' + 2 цифри
 CREATE TRIGGER trg_check_award_code_format
 BEFORE INSERT ON movie_awards
 FOR EACH ROW
@@ -82,11 +73,7 @@ BEGIN
     END IF;
 END //
 
--- ==========================================================
--- 3. КОРИСТУВАЦЬКА ФУНКЦІЯ + ПРОЦЕДУРА, ЯКА ЇЇ ВИКЛИКАЄ
--- ==========================================================
 
--- Функція шукає середній рік випуску фільмів (AVG)
 CREATE FUNCTION fn_get_avg_release_year()
 RETURNS DECIMAL(10,2)
 DETERMINISTIC
@@ -97,7 +84,7 @@ BEGIN
     RETURN IFNULL(avg_year, 0);
 END //
 
--- Процедура викликає функцію у SELECT
+
 CREATE PROCEDURE proc_get_movies_stats()
 BEGIN
     SELECT 
@@ -105,11 +92,7 @@ BEGIN
         fn_get_avg_release_year() AS average_release_year;
 END //
 
--- ==========================================================
--- 4. ЗБЕРЕЖЕНІ ПРОЦЕДУРИ (Вставка, M:M, Пакетна Noname+№)
--- ==========================================================
 
--- Процедура 1: Параметризована вставка нового фільму
 CREATE PROCEDURE proc_insert_movie(
     IN p_title VARCHAR(100),
     IN p_description TEXT,
@@ -122,7 +105,7 @@ BEGIN
     SELECT LAST_INSERT_ID() AS new_movie_id;
 END //
 
--- Процедура 2: Реалізація зв'язку M:M (вставка в movie_genres за текстовими назвами)
+
 CREATE PROCEDURE proc_link_movie_genre(
     IN p_movie_title VARCHAR(100),
     IN p_genre_name VARCHAR(50)
@@ -142,7 +125,7 @@ BEGIN
     END IF;
 END //
 
--- Процедура 3: Пакетна вставка 10 стрічок у форматі Noname1..Noname10 у таблицю genres
+
 CREATE PROCEDURE proc_insert_10_nonames()
 BEGIN
     DECLARE i INT DEFAULT 1;
@@ -153,9 +136,7 @@ BEGIN
     SELECT '10 Noname genres inserted successfully' AS result;
 END //
 
--- ==========================================================
--- 5. ПРОЦЕДУРА З КУРСОРОМ ТА ДИНАМІЧНИМ SQL
--- ==========================================================
+
 CREATE PROCEDURE proc_split_movies_cursor()
 BEGIN
     DECLARE done INT DEFAULT FALSE;
@@ -176,7 +157,7 @@ BEGIN
     SET v_tbl1 = CONCAT('movies_copy1_', v_stamp);
     SET v_tbl2 = CONCAT('movies_copy2_', v_stamp);
 
-    -- Динамічно створюємо 2 таблиці зі структурою ідентичною до movies
+
     SET @sql1 = CONCAT('CREATE TABLE ', v_tbl1, ' LIKE movies');
     PREPARE stmt1 FROM @sql1;
     EXECUTE stmt1;
