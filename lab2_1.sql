@@ -1,29 +1,26 @@
+SELECT model, ram, screen, price
+FROM Laptop
+WHERE price > 1000
+ORDER BY ram ASC, price DESC;
+
+SELECT name
+FROM Ships
+WHERE class LIKE '%o'
+  AND class NOT LIKE '%go';
+
+SELECT Product.maker, Product.type, Laptop.speed, Laptop.hd
+FROM Product
+JOIN Laptop ON Product.model = Laptop.model
+WHERE Laptop.hd >= 10;
+
 SELECT DISTINCT maker
 FROM Product
 WHERE type = 'PC'
-  AND model NOT IN (
-      SELECT model
-      FROM PC
+  AND maker <> ALL (
+      SELECT maker
+      FROM Product
+      WHERE type = 'Laptop'
   );
-
-SELECT AVG(speed) AS avg_speed
-FROM Laptop
-WHERE price > 1000;
-
-SELECT DISTINCT Product.maker
-FROM Product
-JOIN PC ON Product.model = PC.model
-WHERE PC.speed >= 450;
-
-SELECT Product.maker, MAX(PC.price) AS max_price
-FROM Product
-JOIN PC ON Product.model = PC.model
-GROUP BY Product.maker;
-
-SELECT speed, AVG(price) AS avg_price
-FROM PC
-WHERE speed > 600
-GROUP BY speed;
 
 SELECT DISTINCT p1.maker
 FROM Product p1
@@ -36,50 +33,44 @@ WHERE PC.speed >= 750
       WHERE Laptop.speed >= 750
   );
 
-WITH AllModels AS (
-    SELECT model, price FROM PC
-    UNION ALL
-    SELECT model, price FROM Laptop
-    UNION ALL
-    SELECT model, price FROM Printer
-)
-SELECT DISTINCT Product.maker
+SELECT DATE_FORMAT(date, '%Y.%m.%d') AS formatted_date
+FROM Income;
+
+SELECT Product.maker
 FROM Product
-JOIN AllModels ON Product.model = AllModels.model
-WHERE Product.type = 'Printer'
-  AND Product.maker IN (
-      SELECT p.maker
-      FROM Product p
-      JOIN PC ON p.model = PC.model
-      WHERE PC.ram = (SELECT MIN(ram) FROM PC)
-        AND PC.speed = (
-            SELECT MAX(speed)
-            FROM PC
-            WHERE ram = (SELECT MIN(ram) FROM PC)
-        )
-  );
+LEFT JOIN PC ON Product.model = PC.model
+WHERE Product.type = 'PC'
+GROUP BY Product.maker
+HAVING COUNT(Product.model) = COUNT(PC.model);
 
-SELECT DISTINCT o.ship
-FROM Outcomes o
-JOIN Battles b ON o.battle = b.name
-WHERE o.result = 'damaged'
-  AND EXISTS (
-      SELECT 1
-      FROM Outcomes o2
-      JOIN Battles b2 ON o2.battle = b2.name
-      WHERE o2.ship = o.ship
-        AND b2.date > b.date
-  );
+SELECT DISTINCT p.maker,
+       (SELECT AVG(l.screen)
+        FROM Laptop l
+        JOIN Product p2 ON l.model = p2.model
+        WHERE p2.maker = p.maker) AS avg_screen
+FROM Product p
+WHERE p.type = 'Laptop';
 
-SELECT name
-FROM Ships
-WHERE name LIKE '% % %'
-  AND name NOT LIKE '% % % %';
+SELECT i.point, i.date, i.inc,
+       CASE WHEN o.out IS NULL THEN NULL ELSE o.out END AS `out`
+FROM Income_o i
+LEFT JOIN Outcome_o o ON i.point = o.point AND i.date = o.date
+UNION
+SELECT o.point, o.date,
+       CASE WHEN i.inc IS NULL THEN NULL ELSE i.inc END AS inc,
+       o.out
+FROM Outcome_o o
+LEFT JOIN Income_o i ON o.point = i.point AND o.date = i.date;
 
-SELECT point, date, SUM(inc) AS inc, SUM(out_val) AS out_val
+SELECT AVG(price) AS avg_price
 FROM (
-    SELECT point, date, inc, 0 AS out_val FROM Income
+    SELECT PC.price
+    FROM PC
+    JOIN Product ON PC.model = Product.model
+    WHERE Product.maker = 'A'
     UNION ALL
-    SELECT point, date, 0 AS inc, `out` AS out_val FROM Outcome
-) t
-GROUP BY point, date;
+    SELECT Laptop.price
+    FROM Laptop
+    JOIN Product ON Laptop.model = Product.model
+    WHERE Product.maker = 'A'
+) AS all_prices;
