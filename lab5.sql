@@ -18,7 +18,19 @@ CREATE TABLE deleted_movies_log (
     deleted_at       DATETIME
 ) ENGINE = INNODB;
 
-DELIMITER //
+DROP TRIGGER IF EXISTS trg_awards_before_insert;
+DROP TRIGGER IF EXISTS trg_awards_before_update;
+DROP TRIGGER IF EXISTS trg_check_award_code_format;
+DROP TRIGGER IF EXISTS trg_movies_before_delete_check_awards;
+DROP TRIGGER IF EXISTS trg_log_movie_delete;
+DROP TRIGGER IF EXISTS trg_forbid_update_countries;
+DROP FUNCTION  IF EXISTS fn_get_avg_release_year;
+DROP PROCEDURE IF EXISTS proc_get_movies_stats;
+DROP PROCEDURE IF EXISTS proc_insert_movie;
+DROP PROCEDURE IF EXISTS proc_link_movie_genre;
+DROP PROCEDURE IF EXISTS proc_insert_10_nonames;
+DROP PROCEDURE IF EXISTS proc_split_movies_cursor;
+
 
 CREATE TRIGGER trg_awards_before_insert
 BEFORE INSERT ON movie_awards
@@ -87,9 +99,10 @@ END //
 
 CREATE PROCEDURE proc_get_movies_stats()
 BEGIN
-    SELECT 
+    SELECT
         COUNT(*) AS total_movies,
-        fn_get_avg_release_year() AS average_release_year;
+        fn_get_avg_release_year() AS average_release_year
+    FROM movies;
 END //
 
 
@@ -129,11 +142,19 @@ END //
 CREATE PROCEDURE proc_insert_10_nonames()
 BEGIN
     DECLARE i INT DEFAULT 1;
+    DECLARE v_start INT;
+
+
+    SELECT COALESCE(MAX(CAST(SUBSTRING(name, 7) AS UNSIGNED)), 0) + 1
+      INTO v_start
+      FROM genres
+     WHERE name REGEXP '^Noname[0-9]+$';
+
     WHILE i <= 10 DO
-        INSERT INTO genres (name) VALUES (CONCAT('Noname', i));
+        INSERT INTO genres (name) VALUES (CONCAT('Noname', v_start + i - 1));
         SET i = i + 1;
     END WHILE;
-    SELECT '10 Noname genres inserted successfully' AS result;
+    SELECT CONCAT('10 rows inserted: Noname', v_start, ' ... Noname', v_start + 9) AS result;
 END //
 
 
@@ -145,7 +166,7 @@ BEGIN
     DECLARE v_desc TEXT;
     DECLARE v_year INT;
     DECLARE v_country INT;
-    DECLARE v_stamp VARCHAR(20);
+    DECLARE v_stamp VARCHAR(30);
     DECLARE v_tbl1 VARCHAR(64);
     DECLARE v_tbl2 VARCHAR(64);
 
@@ -153,7 +174,7 @@ BEGIN
         SELECT movie_id, title, description, release_year, country_id FROM movies;
     DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = TRUE;
 
-    SET v_stamp = DATE_FORMAT(NOW(), '%Y%m%d_%H%i%s');
+    SET v_stamp = DATE_FORMAT(NOW(6), '%Y%m%d_%H%i%s_%f');
     SET v_tbl1 = CONCAT('movies_copy1_', v_stamp);
     SET v_tbl2 = CONCAT('movies_copy2_', v_stamp);
 

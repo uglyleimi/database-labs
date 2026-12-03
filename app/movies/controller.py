@@ -1,4 +1,6 @@
 from flask import Blueprint, jsonify, request
+from sqlalchemy.exc import SQLAlchemyError
+from app.config.bd import db
 from app.movies.service import MovieService
 
 movie_bp = Blueprint('movie_bp', __name__)
@@ -17,8 +19,14 @@ def get_movie(movie_id):
 
 @movie_bp.route('/movies', methods=['POST'])
 def add_movie():
-    data = request.json
-    new_movie = MovieService.create_movie(data)
+    data = request.get_json(silent=True) or {}
+    if not data.get('title') or data.get('release_year') is None:
+        return jsonify({"error": "Fields 'title' and 'release_year' are required"}), 400
+    try:
+        new_movie = MovieService.create_movie(data)
+    except SQLAlchemyError as e:
+        db.session.rollback()
+        return jsonify({"error": str(e.orig) if getattr(e, 'orig', None) else str(e)}), 400
     return jsonify(new_movie), 201
 
 @movie_bp.route('/movies/<int:movie_id>', methods=['PUT'])
@@ -31,7 +39,11 @@ def update_movie(movie_id):
 
 @movie_bp.route('/movies/<int:movie_id>', methods=['DELETE'])
 def delete_movie(movie_id):
-    success = MovieService.delete_movie(movie_id)
+    try:
+        success = MovieService.delete_movie(movie_id)
+    except SQLAlchemyError as e:
+        db.session.rollback()
+        return jsonify({"error": str(e.orig) if getattr(e, 'orig', None) else str(e)}), 409
     if not success:
         return jsonify({"error": "Movie not found"}), 404
     return jsonify({"message": "Movie deleted successfully"}), 200
