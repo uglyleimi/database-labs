@@ -31,6 +31,8 @@ DROP PROCEDURE IF EXISTS proc_link_movie_genre;
 DROP PROCEDURE IF EXISTS proc_insert_10_nonames;
 DROP PROCEDURE IF EXISTS proc_split_movies_cursor;
 
+DELIMITER //
+
 
 CREATE TRIGGER trg_awards_before_insert
 BEFORE INSERT ON movie_awards
